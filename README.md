@@ -52,3 +52,8 @@
   - **按需 RAG 检索**：将语义相似度排序与 `top_k` 截断下沉至 `MemoryService.get_user_facts` 并透出给 `get_long_memory(user_id, query)` 工具，支持按意图短语精准召回或留空查看全量，避免每轮闲聊强制检索；
   - **中间件可选化与流式演示**：保留 `build_memory_middleware` 作为可选强注入能力，`demo` 切换为按需检索规范并接入 LangGraph `stream_events(..., version="v3")` 流式事件输出；
   - **彩色日志升级**：引入 `loguru` 替代标准库日志配置，提供开箱即用的彩色调试输出同时保持第三方库日志静默。
+
+- **`v0.8.0`｜命名规范、边界加固与分支精简**
+  - **统一语义命名**：将时间工具、业务方法及四项 Agent 工具重命名为更直白的表达（`now_ms`、`save_facts`、`recall_facts`、`build_memory_context`、`recall_memory`/`save_memory`/`forget_memory`/`get_memory_history`）；
+  - **模型与分支精简**：`Fact.is_active` 改为布尔类型，清理失效模型与重复描述文案；`save_facts` / `recall_facts` 增加早返回护栏，并收敛纯数据上下文与中间件指令职责；
+  - **状态修复**：停用记忆重新激活且非替换操作时自动清空陈年 `previous_value`，补充关键设计意图注释并同步完善回归单测。
