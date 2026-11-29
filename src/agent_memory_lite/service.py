@@ -22,14 +22,14 @@ class MemoryService:
         embeddings = (
             self.embedder([f"{fact.fact_key}:{fact.fact_value}" for fact in facts])
             if self.embedder
-            else [None] * len(facts)
+            else [None] * len(facts)  # 这个最终得到的类似 [None,None,None...]
         )
         self.repo.save_facts(
             user_id,
             [
                 (
                     Fact(
-                        **fact.model_dump(exclude={"replace_id"}),
+                        **fact.model_dump(exclude={"replace_id"}), # 排除replace_id，因为数据库并没有
                         user_id=user_id,
                         embedding=json.dumps(emb) if emb is not None else None,
                     ),
@@ -41,44 +41,51 @@ class MemoryService:
         )
         return "ok"
 
-    def get_user_facts(self, user_id: str, limit: int = 20):
-        """查询指定用户当前的所有有效事实"""
-        return self.repo.get_active_facts(user_id, limit)
+    def get_user_facts(
+        self,
+        user_id: str,
+        limit: int = 200,
+        query: Optional[str] = None,
+        threshold: float = 0.3,
+        top_k: int = 5,
+    ) -> List[Fact]:
+        """查询用户当前有效事实；传入 query 且配置了 embedder 时按语义相似度降序召回 Top-K"""
+        active_facts = self.repo.get_active_facts(user_id, limit)
+        query_emb = self.embedder([query])[0] if (self.embedder and query) else None
+
+        tmp_facts = []
+        facts = []
+        for fact in active_facts:
+            if fact.embedding and query_emb is not None:
+                fact_emb = json.loads(fact.embedding)
+                sim = cosine_similarity(fact_emb, query_emb)
+                logger.debug("query={!r} | {}:{} | sim={}", query, fact.fact_key, fact.fact_value, sim)
+                if sim >= threshold:
+                    tmp_facts.append((sim, fact))
+            else:
+                facts.append(fact)
+
+        tmp_facts.sort(key=lambda x: x[0], reverse=True)
+        return [x[1] for x in tmp_facts[:top_k]] + facts
 
     def build_memory_prompt(
         self,
         user_id: str,
         limit: int = 200,
         query: Optional[str] = None,
-        threshold: float = 0.3,
     ) -> str:
-        """按事实键分组组装可注入对话上下文的长期记忆提示词"""
-        query_emb = self.embedder([query])[0] if (self.embedder and query) else None
-
-        facts = self.get_user_facts(user_id, limit)
+        """按事实键分组组装可注入对话上下文或工具返回的长期记忆提示词"""
+        facts = self.get_user_facts(user_id, limit, query=query)
         if not facts:
             return ""
 
         grouped = defaultdict(list)  # 值是列表，当键不存在的时候，默认创建一个空列表
-        top_facts = []
-
+        
         for fact in facts:
             value = f"{fact.fact_value}({fact.id})"
             if fact.previous_value:
                 value += f"|之前:{fact.previous_value}"
-
-            if fact.embedding and query_emb is not None:
-                fact_emb = json.loads(fact.embedding)
-                sim = cosine_similarity(fact_emb, query_emb)
-                logger.debug("query=%r | %s:%s | sim=%s", query, fact.fact_key, fact.fact_value, sim)
-                if sim >= threshold:
-                    top_facts.append((sim, fact.fact_key, value))
-            else:
-                grouped[fact.fact_key].append(value)
-
-        top_facts.sort(key=lambda x: x[0], reverse=True)
-        for _, key, value in top_facts:
-            grouped[key].append(value)
+            grouped[fact.fact_key].append(value)
 
         if not grouped:
             return ""
