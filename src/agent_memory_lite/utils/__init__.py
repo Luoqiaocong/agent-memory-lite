@@ -1,9 +1,9 @@
 from .log import logger, setup_logging
 from .similarity import cosine_similarity
-from .ts import ts_func
+from .time import now_ms
 
 __all__ = [
-    "ts_func",
+    "now_ms",
     "cosine_similarity",
     "logger",
     "setup_logging",
