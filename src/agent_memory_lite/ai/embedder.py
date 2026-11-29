@@ -30,5 +30,5 @@ def embed_texts(texts: list[str], model: str = "BAAI/bge-m3") -> list[list[float
 if __name__ == "__main__":
     from agent_memory_lite.utils import cosine_similarity
 
-    t1, t2 = embed_texts(["你好", "你好吗？"])
-    print(cosine_similarity(t1, t2))
+    vec1, vec2 = embed_texts(["你好", "你好吗？"])
+    print(cosine_similarity(vec1, vec2))

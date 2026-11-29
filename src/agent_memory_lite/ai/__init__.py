@@ -1,5 +1,5 @@
 from .agent import init_agent,init_model
-from .tool import build_memory_tools
+from .tools import build_memory_tools
 from .middleware import build_memory_middleware, MemoryContext
 from .embedder import embed_texts
 __all__ = [
