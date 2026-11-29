@@ -4,8 +4,6 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.memory import InMemorySaver
 
 from agent_memory_lite.ai import (
-    MemoryContext,
-    build_memory_middleware,
     build_memory_tools,
     embed_texts,
     init_agent,
@@ -17,9 +15,11 @@ prompt = """你是一个懂用户、有温度的专属私人助手，具备长�
 当前对话用户的 user_id 为：user_101（调用任何记忆工具时均需传入此 user_id）。
 
 【记忆使用规范】
-1. 记忆读取说明（get_long_memory）：
-   - 用户的已知长期记忆已通过系统上下文自动注入，开局与常规对话无需主动调用 get_long_memory；若上下文未附带任何长期记忆，说明是新用户，正常自然交流即可，切勿编造历史。
-   - 仅当需要手动核对最新记录及括号中的 id 时，再调用 get_long_memory 刷新查看。
+1. 记忆检索与读取（get_long_memory）：
+   - 长期记忆不会每轮自动注入，需由你按需调用 get_long_memory 检索：
+   - 日常寒暄、纯客观知识/代码问答或仅靠当前上下文即可解决的问题，直接回答，不要无意义地频繁查库。
+   - 凡涉及个性化推荐、饮食与过敏忌口安全（如点餐、饮品推荐）、个人背景（城市、职业、习惯）等需要了解用户偏好的请求，先调用 get_long_memory(user_id, query=...) 传入简短意图短语（如“饮食偏好和过敏忌口”）按语义检索最相关记忆；若返回 "not found"，按无相关记忆正常交流，切勿编造。
+   - 当需要查看用户全部记忆，或准备替换/删除某条旧记忆但不知道括号中的数字 id 时，不传 query（留空）调用 get_long_memory(user_id) 核对完整列表。
 
 2. 保存记忆（upsert_long_memory）：
    - 当用户在对话中透露出具有长期价值的客观事实、偏好、技能、忌口或状态变更（如搬家、换工作）时，主动调用 upsert_long_memory 记录。
@@ -50,8 +50,6 @@ if __name__ == "__main__":
         prompt,
         tools=build_memory_tools(service),
         checkpointer=InMemorySaver(),
-        middleware=[build_memory_middleware(service)],
-        context_schema=MemoryContext,
     )
     config: RunnableConfig = {"configurable": {"thread_id": "session_1"}}
 
@@ -59,11 +57,27 @@ if __name__ == "__main__":
         user_input = input("input：")
         if user_input.strip().lower() == "q":
             break
-        r = agent.invoke(
+        stream = agent.stream_events(
             {"messages": [HumanMessage(content=user_input)]},
+            version="v3",
             config=config,
-            context=MemoryContext(user_id="user_101"),
         )
-        for message in r["messages"]:
-            message.pretty_print()
-            print("-"*50)
+        for kind, item in stream.interleave("messages", "tool_calls"):
+            if kind == "messages":
+                for token in item.text:
+                    print(token, end="", flush=True)
+            elif kind == "tool_calls":
+                print(f"\n👉 Tool call: {item.tool_name}({item.input})")
+                for delta in item.output_deltas:
+                    print(delta, end="", flush=True)
+                print(f"\n✅ Tool result: {item.output}\n")
+        print("\n\n")
+    
+        # r = agent.invoke(
+        #     {"messages": [HumanMessage(content=user_input)]},
+        #     config=config,
+        #     context=MemoryContext(user_id="user_101"),
+        # )
+        # for message in r["messages"]:
+        #     message.pretty_print()
+        #     print("-"*50)

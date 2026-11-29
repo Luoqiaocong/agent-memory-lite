@@ -95,7 +95,7 @@ def test_memory_tools(service:MemoryService):
     tools = {t.name: t for t in build_memory_tools(service)}
     get_long_memory,forget_long_memory, upsert_long_memory = tools["get_long_memory"], tools["forget_long_memory"], tools["upsert_long_memory"]
 
-    assert get_long_memory.invoke({"user_id": "user_101"}) == ""
+    assert get_long_memory.invoke({"user_id": "user_101"}) == "not found"
 
     # @tool 会把函数包装成 LangChain StructuredTool，需通过 .invoke(字典) 调用，顺带验证 Pydantic 入参解析
     res = upsert_long_memory.invoke(
@@ -115,7 +115,7 @@ def test_memory_tools(service:MemoryService):
         )
         == "ok"
     )
-    assert get_long_memory.invoke({"user_id": "user_101"}) == ""
+    assert get_long_memory.invoke({"user_id": "user_101"}) == "not found"
 
 
 def test_memory_middleware(service: MemoryService):
