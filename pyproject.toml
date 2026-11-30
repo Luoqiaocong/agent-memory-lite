@@ -1,7 +1,7 @@
 [project]
 name = "agent-memory-lite"
-version = "0.1.0"
-description = "Add your description here"
+version = "1.0.0"
+description = "轻量、克制的对话 Agent 长期记忆系统（SQLite + 语义向量 + 按需召回）"
 readme = "README.md"
 authors = [
     { name = "luoqiaocong", email = "luoqiaocong@gmail.com" }
@@ -15,9 +15,6 @@ dependencies = [
     "python-dotenv>=1.2.4",
     "sqlmodel>=0.0.50",
 ]
-
-[project.scripts]
-agent-memory-lite = "agent_memory_lite:main"
 
 [[tool.uv.index]]
 url = "https://mirrors.aliyun.com/pypi/simple/"

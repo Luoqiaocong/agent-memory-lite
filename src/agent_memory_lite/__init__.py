@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from agent-memory-lite!")
+"""轻量、克制的对话 Agent 长期记忆系统。"""
