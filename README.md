@@ -8,6 +8,23 @@
 - **可追踪的记忆生命周期**：每一条记忆都不只是静态文本，而是具备完整生命周期的原子事实——支持**新增写入、重复提及加固、单值变更覆盖、多值精准替换与主动遗忘**。
 - **克制且低成本的设计**：相比每轮对话后额外再调用一次总结/合并大模型，本项目更倾向用结构化约束与明确的边界规则，把记忆更新收敛到一次自然的对话工具调用中完成。
 
+## 快速开始
+
+```bash
+# 1. 安装依赖（Python >= 3.12）
+uv sync
+
+# 2. 在项目根目录配置 .env
+# OPENCODE_API_KEY=...
+# OPENCODE_BASE_URL=...
+# SILICONFLOW_API_KEY=...        # 可选：启用 BAAI/bge-m3 语义检索
+# SILICONFLOW_BASE_URL=https://api.siliconflow.cn/v1
+
+# 3. 运行流式对话演示 / 单元测试
+uv run python demo.py
+uv run pytest -v
+```
+
 ## 核心设计思考
 
 1. **单值自动覆盖 vs 多值按 ID 精准替换**
@@ -57,3 +74,6 @@
   - **统一语义命名**：将时间工具、业务方法及四项 Agent 工具重命名为更直白的表达（`now_ms`、`save_facts`、`recall_facts`、`build_memory_context`、`recall_memory`/`save_memory`/`forget_memory`/`get_memory_history`）；
   - **模型与分支精简**：`Fact.is_active` 改为布尔类型，清理失效模型与重复描述文案；`save_facts` / `recall_facts` 增加早返回护栏，并收敛纯数据上下文与中间件指令职责；
   - **状态修复**：停用记忆重新激活且非替换操作时自动清空陈年 `previous_value`，补充关键设计意图注释并同步完善回归单测。
+
+- **`v1.0.0`｜轻量工具闭环正式收口**
+  - 完成“同步工具驱动 + SQLite 向量按需召回 + 可选动态注入”的完整闭环，清理初始模板占位配置并合入 `main` 分支，作为轻量基础版里程碑定稿。
