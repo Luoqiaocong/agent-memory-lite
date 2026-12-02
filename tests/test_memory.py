@@ -109,29 +109,23 @@ def test_multi_value_and_user_isolation(service: MemoryService):
 
 def test_memory_tools(service: MemoryService):
     tools = {t.name: t for t in build_memory_tools(service)}
+    # 读写分离后前台只暴露只读召回与历史查询，写入/遗忘交由后台 MemoryWriter 处理
+    assert set(tools.keys()) == {"recall_memory", "get_memory_history"}
     recall_memory = tools["recall_memory"]
-    save_memory = tools["save_memory"]
-    forget_memory = tools["forget_memory"]
 
     assert recall_memory.invoke({"user_id": "user_101"}) == "not found"
 
-    res = save_memory.invoke(
-        {
-            "user_id": "user_101",
-            "facts": [{"fact_key": "preference", "fact_value": "黑咖啡"}],
-        }
+    # 直接经 service 造数，模拟后台流水线已落库的记忆
+    res = service.save_facts(
+        "user_101",
+        [ExtractedFact(fact_key="preference", fact_value="黑咖啡")],
     )
     assert res == "ok"
 
     memory_context = recall_memory.invoke({"user_id": "user_101"})
     assert "preference:黑咖啡(" in memory_context
 
-    assert (
-        forget_memory.invoke(
-            {"user_id": "user_101", "fact_key": "preference", "fact_value": "黑咖啡"}
-        )
-        == "ok"
-    )
+    assert service.forget_fact("user_101", "preference", "黑咖啡") == "ok"
     assert recall_memory.invoke({"user_id": "user_101"}) == "not found"
 
 
